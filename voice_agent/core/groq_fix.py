@@ -59,3 +59,45 @@ def get_fix(command, error_output, file_contents: dict) -> tuple:
 
     logger.info("Groq fix generated for %s", filename)
     return filename, new_code
+
+def get_new_feature(description: str) -> tuple:
+    """Returns (filename, code) for a brand-new feature, or (None, error_message)."""
+    if not config.GROQ_API_KEY:
+        return None, "Groq API key set nahi hai .env me."
+
+    prompt = (
+        f"Mujhe yeh feature chahiye: {description}\n\n"
+        "Pehle decide karo yeh feature kis language me best banega (Python, "
+        "JavaScript, React/.jsx, ya TypeScript).\n\n"
+        "IMPORTANT FORMAT: jawab ka SABSE PEHLA word bilkul yeh hona chahiye: "
+        "FILE: <filename.ext> — sahi extension ke saath (.py, .js, .jsx, .ts, "
+        "ya .tsx). Uske turant baad, us file ka poora code do (markdown code "
+        "fence ``` ke andar), aur kuch extra text mat likho."
+    )
+
+    try:
+        from groq import Groq
+
+        client = Groq(api_key=config.GROQ_API_KEY)
+        response = client.chat.completions.create(
+            model=config.GROQ_LLM_MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=2000,
+        )
+        reply = response.choices[0].message.content.strip()
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Groq feature request failed: %s", exc)
+        return None, f"Groq se jawab nahi mila: {exc}"
+
+    file_match = re.search(r"(?i)file:?\**\s*`?(\S+?\.(?:py|js|jsx|ts|tsx))`?", reply)
+    if not file_match:
+        return None, "Groq ne file ka naam nahi bataya."
+    filename = file_match.group(1)
+
+    code_match = re.search(r"```(?:\w+)?\n(.*?)```", reply, re.DOTALL)
+    if not code_match:
+        return None, "Groq ke jawab me code block nahi mila."
+    new_code = code_match.group(1).strip()
+
+    logger.info("Groq feature generated: %s", filename)
+    return filename, new_code

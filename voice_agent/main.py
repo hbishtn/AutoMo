@@ -150,6 +150,8 @@ def _dispatch(parsed, state, holder):
         return commands.handle_undo(state)
     if parsed.name == "GROQ_FIX":
         return commands.handle_groq_fix(state)
+    if parsed.name == "GROQ_FEATURE":
+        return commands.handle_groq_feature(state, parsed.payload)
     if parsed.name in _BROWSER_INTENTS:
         return _handle_browser_intent(parsed, state, holder)
     if parsed.name in _SIMPLE_DISPATCH:

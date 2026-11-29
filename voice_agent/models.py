@@ -7,5 +7,5 @@ class Product:
         self.base_price = base_price
 
     def final_price(self):
-        tax_multiplier = Product.PRICE_TIERS[self.categery]
+        tax_multiplier = Product.PRICE_TIERS[self.category]
         return round(self.base_price * tax_multiplier, 2)

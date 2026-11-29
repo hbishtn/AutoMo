@@ -6,6 +6,7 @@ import logging
 import subprocess
 import re
 from pathlib import Path
+import difflib
 
 logger = logging.getLogger("voice_agent.commands")
 
@@ -402,3 +403,53 @@ def handle_undo(state):
     if state.last_edited_file is None:
         return "Abhi tak koi file edit nahi hui is session me, undo karne ko kuch nahi."
     return gitbackup.undo_last_edit(state.project_root, state.last_edited_file)
+
+
+def handle_groq_fix(state):
+    from core import groq_fix
+
+    if state.project_root is None:
+        return "Pehle project folder select karo."
+    if not state.last_command or not state.last_command_output:
+        return "Pehle koi command run karo jiska error fix karna hai."
+
+    _EXT_PATTERN = r"py|js|jsx|ts|tsx"
+    traceback_files = re.findall(rf'File "([^"]+\.(?:{_EXT_PATTERN}))"', state.last_command_output)
+    traceback_files += re.findall(rf'(\S+\.(?:{_EXT_PATTERN})):\d+', state.last_command_output)
+    command_match = re.search(rf"(\S+\.(?:{_EXT_PATTERN}))", state.last_command)
+    if command_match:
+        traceback_files.append(command_match.group(1))
+
+    file_contents = {}
+    for raw_path in traceback_files:
+        try:
+            fp = (state.project_root / raw_path).resolve()
+            fp.relative_to(state.project_root)
+        except Exception:  # noqa: BLE001
+            continue
+        if fp.exists() and fp.name not in file_contents:
+            file_contents[fp.name] = fp.read_text(encoding="utf-8", errors="replace")
+
+    if not file_contents:
+        return "Mujhe koi relevant file nahi mili fix karne ke liye."
+
+    filename, result = groq_fix.get_fix(state.last_command, state.last_command_output, file_contents)
+    if filename is None:
+        return result  # this is the error message
+
+    target = (state.project_root / filename).resolve()
+    try:
+        target.relative_to(state.project_root)
+    except ValueError:
+        return "Yeh file project folder se bahar hai."
+    if not target.exists():
+        return f"Yeh file nahi mili: {filename}"
+
+    old_content = target.read_text(encoding="utf-8", errors="replace")
+    diff = "\n".join(difflib.unified_diff(
+        old_content.splitlines(), result.splitlines(),
+        fromfile=filename, tofile=filename, lineterm="",
+    ))
+
+    state.pending_edit = {"path": target, "new_content": result, "is_new_file": False}
+    return f"Groq ne yeh fix diya:\n{diff}\n\nConfirm karne ke liye 'haan confirm karo' bolo."

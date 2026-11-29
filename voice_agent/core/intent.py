@@ -95,6 +95,8 @@ _APPLY_FEATURE_TRIGGERS = ["feature apply karo", "feature apply"]
 
 _UNDO_PHRASES = [["undo"], ["wapas", "lao"], ["purana", "karo"]]
 
+_GROQ_FIX_PHRASES = [["groq", "fix"]]
+
 def _extract_feature_description(text):
     lowered = text.lower()
     for trigger in _BUILD_FEATURE_TRIGGERS:
@@ -189,6 +191,11 @@ def classify(text: str) -> Intent:
         if trigger in lowered:
             cmd = _extract_run_command(text)
             return Intent(name="RUN_COMMAND", raw_text=text, payload=cmd)
+
+    for keyword_set in _GROQ_FIX_PHRASES:
+        if all(k in lowered for k in keyword_set):
+            return Intent(name="GROQ_FIX", raw_text=text)
+        
     for keyword_set in _FIX_ERROR_PHRASES:
         if all(k in lowered for k in keyword_set):
             return Intent(name="FIX_ERROR", raw_text=text)

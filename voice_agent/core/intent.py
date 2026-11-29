@@ -95,8 +95,8 @@ _APPLY_FEATURE_TRIGGERS = ["feature apply karo", "feature apply"]
 
 _UNDO_PHRASES = [["undo"], ["wapas", "lao"], ["purana", "karo"]]
 
-_GROQ_FIX_PHRASES = [["groq", "fix"]]
-_GROQ_FEATURE_TRIGGERS = ["groq feature banao", "groq feature"]
+_GROQ_FIX_PHRASES = [["groq", "fix"], ["qfix"], ["gfix"]]
+_GROQ_FEATURE_TRIGGERS = ["groq feature banao", "groq feature", "qnew", "gnew", "qbuild"]
 
 
 def _extract_groq_feature_description(text):

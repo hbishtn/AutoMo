@@ -98,6 +98,16 @@ _UNDO_PHRASES = [["undo"], ["wapas", "lao"], ["purana", "karo"]]
 _GROQ_FIX_PHRASES = [["groq", "fix"], ["qfix"], ["gfix"]]
 _GROQ_FEATURE_TRIGGERS = ["groq feature banao", "groq feature", "qnew", "gnew", "qbuild"]
 
+_AGENT_TASK_TRIGGERS = ["agent task", "agent se karao", "qagent"]
+
+
+def _extract_agent_task(text):
+    lowered = text.lower()
+    for trigger in _AGENT_TASK_TRIGGERS:
+        if trigger in lowered:
+            idx = lowered.find(trigger) + len(trigger)
+            return text[idx:].strip(" :,.-")
+    return ""
 
 def _extract_groq_feature_description(text):
     lowered = text.lower()
@@ -210,6 +220,11 @@ def classify(text: str) -> Intent:
         if trigger in lowered:
             desc = _extract_groq_feature_description(text)
             return Intent(name="GROQ_FEATURE", raw_text=text, payload=desc)
+
+    for trigger in _AGENT_TASK_TRIGGERS:
+        if trigger in lowered:
+            desc = _extract_agent_task(text)
+            return Intent(name="AGENT_TASK", raw_text=text, payload=desc)
         
     for keyword_set in _FIX_ERROR_PHRASES:
         if all(k in lowered for k in keyword_set):

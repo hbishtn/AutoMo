@@ -486,3 +486,13 @@ def handle_groq_feature(state, description):
 
     state.pending_edit = {"path": target, "new_content": result, "is_new_file": is_new}
     return f"{preview}\n\nConfirm karne ke liye 'haan confirm karo' bolo."
+
+def handle_agent_task(state, description):
+    from core import groq_fix
+
+    if state.project_root is None:
+        return "Pehle project folder select karo."
+    if not description:
+        return "Kya karna hai, woh bhi bolo."
+
+    return groq_fix.run_agentic_task(description, state.project_root)

@@ -170,46 +170,64 @@ def _execute_tool(name: str, args: dict, project_root) -> str:
     return f"Unknown tool: {name}"
 
 def run_agentic_task(task_description: str, project_root, max_steps: int = 6) -> str:
-    """AI decides itself which tools to call (read/write/run) to complete
-    the task, instead of us manually parsing FILE:/code markers."""
+    from groq import Groq
+    from core import mcp_client
+    import json
+
     if not config.GROQ_API_KEY:
         return "Groq API key set nahi hai."
 
-    from groq import Groq
-    client = Groq(api_key=config.GROQ_API_KEY)
+    async def _inner(session):
+        client = Groq(api_key=config.GROQ_API_KEY)
 
-    messages = [
-        {"role": "system", "content": (
-            "Tum ek coding agent ho. Tumhe tools diye gaye hain: read_file, "
-            "write_file, run_command. Task complete karne ke liye jitni baar "
-            "zaroori ho tools call karo. Jab task complete ho jaye, normal "
-            "text reply do (bina tool call ke) jisme bataya ho kya kiya."
-        )},
-        {"role": "user", "content": task_description},
-    ]
+        mcp_tools = await session._list()
+        groq_tools = [
+            {
+                "type": "function",
+                "function": {
+                    "name": t.name,
+                    "description": t.description or "",
+                    "parameters": t.input_schema,
+                },
+            }
+            for t in mcp_tools
+        ]
 
-    for step in range(max_steps):
-        response = client.chat.completions.create(
-            model=config.GROQ_LLM_MODEL,
-            messages=messages,
-            tools=_TOOLS,
-            max_tokens=2000,
-        )
-        msg = response.choices[0].message
+        await session._call("set_project", {"path": str(project_root)})
 
-        if not msg.tool_calls:
-            return msg.content or "Task complete."
+        messages = [
+            {"role": "system", "content": (
+                "Tum ek coding agent ho jo MCP tools use karta hai. Task "
+                "complete karne ke liye jitni baar zaroori ho tools call "
+                "karo. Project pehle se set hai, set_project dobara mat "
+                "bolo. Jab task complete ho jaye, normal text reply do."
+            )},
+            {"role": "user", "content": task_description},
+        ]
 
-        messages.append(msg)
-        for call in msg.tool_calls:
-            import json
-            args = json.loads(call.function.arguments)
-            result = _execute_tool(call.function.name, args, project_root)
-            logger.info("Tool called: %s(%s)", call.function.name, args.get("filename", args.get("command", "")))
-            messages.append({
-                "role": "tool",
-                "tool_call_id": call.id,
-                "content": result,
-            })
+        for _ in range(max_steps):
+            response = client.chat.completions.create(
+                model=config.GROQ_LLM_MODEL,
+                messages=messages,
+                tools=groq_tools,
+                max_tokens=2000,
+            )
+            msg = response.choices[0].message
 
-    return "Max steps reach ho gaye, task adhoora reh gaya."
+            if not msg.tool_calls:
+                return msg.content or "Task complete."
+
+            messages.append(msg)
+            for call in msg.tool_calls:
+                args = json.loads(call.function.arguments)
+                result = await session._call(call.function.name, args)
+                logger.info("MCP tool called: %s", call.function.name)
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": call.id,
+                    "content": result,
+                })
+
+        return "Max steps reach ho gaye."
+
+    return mcp_client.run_session_task(_inner)

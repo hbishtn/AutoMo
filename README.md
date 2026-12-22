@@ -24,7 +24,7 @@ An AI-powered voice assistant built with Python that helps users interact with t
 | Text-to-Speech (TTS) | Voice responses |
 | Python-dotenv | Environment variable management |
 | Git & GitHub | Version control and source code management |
-
+| MCP Server |
 *The exact providers and models used depend on the project's configuration.*
 
 ## 📂 Project Structure

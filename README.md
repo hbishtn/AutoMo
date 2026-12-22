@@ -101,7 +101,15 @@ python main.py
 - Keep `.env` out of version control.
 - Do not share API credentials in logs, screenshots, or public repositories.
 - Review automated actions before using the assistant for sensitive operations.
+- 
+## Workflow
 
+Voice Input: The user gives a command through the microphone.
+Speech Recognition: The STT module converts the voice command into text.
+Intent Detection: The intent module identifies what action the user wants.
+Command Execution: The command handler processes the request and calls the required functionality.
+Browser or Desktop Automation: Supported actions are performed using browser automation or text input automation.
+Voice Response: The TTS module generates a spoken response.
 ## 🔮 Future Improvements
 
 - Add more desktop and browser commands.
